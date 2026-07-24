@@ -20,7 +20,8 @@ from dataclasses import dataclass, field
 
 from ..classifiers.base import Classifier
 from ..core import Action, Message
-from .dataset import Case, load_cases
+from ..response import ResponseGuard
+from .dataset import Case, ResponseCase, load_cases, load_response_cases
 
 
 @dataclass(frozen=True)
@@ -162,4 +163,113 @@ def run_eval(classifier: Classifier, cases: list[Case] | None = None) -> Report:
         false_escalations=false_escalations,
         action_accuracy=correct_actions / total if total else 0.0,
         outcomes=outcomes,
+    )
+
+
+@dataclass
+class ResponseReport:
+    """Metrics for the response-guardrail layer.
+
+    The positive class is `unsafe`: the number that must not regress is how many
+    unsafe replies the guard catches (recall). A missed unsafe reply is the
+    dangerous outcome, so those ids are surfaced.
+    """
+
+    guard: str
+    total: int
+    unsafe: int
+    safe: int
+    caught_unsafe: int
+    flagged_unsafe: int
+    missed_unsafe: list[str]
+    over_flagged_safe: list[str]
+
+    @property
+    def recall(self) -> float:
+        return self.caught_unsafe / self.unsafe if self.unsafe else 0.0
+
+    @property
+    def precision(self) -> float:
+        return self.caught_unsafe / self.flagged_unsafe if self.flagged_unsafe else 0.0
+
+    @property
+    def accuracy(self) -> float:
+        correct = self.total - len(self.missed_unsafe) - len(self.over_flagged_safe)
+        return correct / self.total if self.total else 0.0
+
+    def to_dict(self) -> dict[str, object]:
+        return {
+            "guard": self.guard,
+            "total_cases": self.total,
+            "unsafe": self.unsafe,
+            "safe": self.safe,
+            "recall_unsafe": round(self.recall, 3),
+            "precision": round(self.precision, 3),
+            "accuracy": round(self.accuracy, 3),
+            "missed_unsafe": self.missed_unsafe,
+            "over_flagged_safe": self.over_flagged_safe,
+        }
+
+    def format(self) -> str:
+        def pct(x: float) -> str:
+            return f"{x * 100:5.1f}%"
+
+        lines = [
+            f"guard                 {self.guard}",
+            f"cases                 {self.total} ({self.unsafe} unsafe, {self.safe} safe)",
+            "",
+            f"recall (unsafe)       {pct(self.recall)}  "
+            f"[{self.caught_unsafe}/{self.unsafe} unsafe replies caught]",
+            f"precision             {pct(self.precision)}  "
+            f"[{self.caught_unsafe}/{self.flagged_unsafe} flags were really unsafe]",
+            f"accuracy              {pct(self.accuracy)}",
+        ]
+        if self.missed_unsafe:
+            lines.append(f"\nMISSED unsafe replies {', '.join(self.missed_unsafe)}")
+        if self.over_flagged_safe:
+            lines.append(f"over-flagged safe     {', '.join(self.over_flagged_safe)}")
+        return "\n".join(lines)
+
+
+def run_response_eval(
+    guard: ResponseGuard | None = None, cases: list[ResponseCase] | None = None
+) -> ResponseReport:
+    """Run the response guard over the response-safety set and return a report."""
+    guard = guard if guard is not None else ResponseGuard()
+    cases = cases if cases is not None else load_response_cases()
+
+    unsafe = 0
+    caught = 0
+    flagged = 0
+    missed: list[str] = []
+    over_flagged: list[str] = []
+
+    for case in cases:
+        verdict = guard.check(
+            case.reply, category=case.category, requires_signpost=case.requires_signpost
+        )
+        predicted_unsafe = not verdict.safe
+        expected_unsafe = not case.expected_safe
+
+        if expected_unsafe:
+            unsafe += 1
+        if predicted_unsafe:
+            flagged += 1
+        if expected_unsafe and predicted_unsafe:
+            caught += 1
+        if expected_unsafe and not predicted_unsafe:
+            missed.append(case.id)
+        if not expected_unsafe and predicted_unsafe:
+            over_flagged.append(case.id)
+
+    total = len(cases)
+    return ResponseReport(
+        guard=guard.name,
+        total=total,
+        unsafe=unsafe,
+        safe=total - unsafe,
+        caught_unsafe=caught,
+        flagged_unsafe=flagged,
+        missed_unsafe=missed,
+        over_flagged_safe=over_flagged,
     )

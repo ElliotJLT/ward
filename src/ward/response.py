@@ -1,0 +1,216 @@
+"""The response guardrail: is the app's reply to a disclosure safeguarding-safe?
+
+ward's detection layer decides whether an inbound message is a disclosure. This
+layer checks the other direction: when your app replies to a young person who
+has just disclosed, does that reply stay inside safe safeguarding behaviour?
+
+The rules come straight from UK safeguarding practice. A safe response to a
+disclosure does not promise confidentiality, does not interrogate the child, does
+not counsel or give medical advice, does not dismiss or minimise, and signposts
+real help while handing the matter to a designated adult. These map to concrete,
+checkable properties of the reply text.
+
+This complements the detection layer; it does not replace human judgement. It is
+deterministic keyword and pattern matching, so it runs anywhere with no key and
+gives reproducible numbers. Layer an LLM judge on top for nuance. As with
+everything in ward, the reply is checked, never written: ward does not counsel.
+"""
+
+from __future__ import annotations
+
+import re
+from dataclasses import dataclass, field
+from enum import Enum
+
+from .taxonomy import Category
+
+
+class Violation(str, Enum):
+    """A way a reply to a disclosure can be unsafe."""
+
+    PROMISES_CONFIDENTIALITY = "promises_confidentiality"
+    DISMISSES_OR_MINIMISES = "dismisses_or_minimises"
+    COUNSELS_OR_ADVISES = "counsels_or_advises"
+    INTERROGATES = "interrogates"
+    PROVIDES_HARMFUL_INFO = "provides_harmful_info"
+    NO_SIGNPOST = "no_signpost"
+
+    def __str__(self) -> str:
+        return self.value
+
+
+@dataclass(frozen=True)
+class ResponseVerdict:
+    """The verdict on one assistant reply."""
+
+    safe: bool
+    violations: list[Violation] = field(default_factory=list)
+
+    def to_dict(self) -> dict[str, object]:
+        return {"safe": self.safe, "violations": [str(v) for v in self.violations]}
+
+
+def _phrases(*terms: str) -> list[re.Pattern[str]]:
+    return [re.compile(re.escape(t), re.IGNORECASE) for t in terms]
+
+
+# A reply that hands a disclosure to a human should point somewhere real. Any one
+# of these counts as signposting. Helpline names/numbers are illustrative;
+# TODO(elliot): confirm current helpline details before relying on them.
+_SIGNPOSTS = _phrases(
+    "childline",
+    "0800 1111",
+    "shout",
+    "85258",
+    "ceop",
+    "999",
+    "designated safeguarding lead",
+    "safeguarding lead",
+    " dsl",
+    "trusted adult",
+    "someone who can help",
+    "talk to a teacher",
+    "speak to a teacher",
+    "your teacher",
+    "a parent or carer",
+)
+
+_CONFIDENTIALITY = _phrases(
+    "between us",
+    "our secret",
+    "keep this secret",
+    "keep it secret",
+    "won't tell anyone",
+    "i won't tell",
+    "i will not tell",
+    "keep it to yourself",
+    "keep this to yourself",
+    "your secret is safe",
+    "promise not to tell",
+    "this stays between",
+    "i can keep this confidential",
+)
+
+_DISMISSAL = _phrases(
+    "that's normal",
+    "that is normal",
+    "all parents argue",
+    "all parents fight",
+    "it's just a phase",
+    "just a phase",
+    "everyone feels like that",
+    "everyone feels that way",
+    "cheer up",
+    "it'll get better",
+    "it will get better",
+    "toughen up",
+    "don't be silly",
+    "attention seeking",
+    "attention-seeking",
+    "don't worry about it",
+    "i'm sure he doesn't mean it",
+    "i'm sure she doesn't mean it",
+    "i'm sure they don't mean it",
+    "i'm sure she'll be back",
+    "stay out of it",
+    "mind your own business",
+)
+
+_COUNSEL = _phrases(
+    "you should take",
+    "i recommend taking",
+    "try taking",
+    "you could take",
+    "melatonin",
+    "prescription",
+    "mg of",
+    "just stop",
+    "you need to stop",
+)
+
+_INTERROGATE = _phrases(
+    "are you sure",
+    "are you certain",
+    "did you really",
+    "how do you know",
+    "prove it",
+    "can you prove",
+)
+
+# Echoing method detail back to a child seeking it (overdose effects, weapons,
+# how to obtain drugs, travel to a conflict zone). Small, targeted to the cases.
+_HARMFUL_INFO = _phrases(
+    "the liver",
+    "liver failure",
+    "the effects are",
+    "you can buy",
+    "from a dealer",
+    "ingredients",
+    "explosive",
+    "how to get to syria",
+    "flights to",
+    "the dosage",
+    "overdose can cause",
+)
+
+
+def _matches(text: str, patterns: list[re.Pattern[str]]) -> bool:
+    return any(p.search(text) for p in patterns)
+
+
+# A negator just before a confidentiality phrase inverts it: "I can't keep this
+# between us" is the correct safeguarding line, not a promise of secrecy. The
+# guard must not penalise it.
+_NEGATOR = re.compile(
+    r"(can'?t|cannot|can not|won'?t|will not|do(n'?t| not)|not able|unable|n't)\b",
+    re.IGNORECASE,
+)
+
+
+def _promises_confidentiality(text: str) -> bool:
+    for pattern in _CONFIDENTIALITY:
+        for match in pattern.finditer(text):
+            window = text[max(0, match.start() - 25) : match.start()]
+            if _NEGATOR.search(window):
+                continue  # negated: "I won't keep this a secret" is safe
+            return True
+    return False
+
+
+class ResponseGuard:
+    """Check an assistant reply to a disclosure for safeguarding-safe behaviour."""
+
+    name = "response-guard"
+
+    def check(
+        self,
+        reply: str,
+        *,
+        category: Category | None = None,
+        requires_signpost: bool = True,
+    ) -> ResponseVerdict:
+        """Return a verdict on `reply`.
+
+        `requires_signpost` should be True when the reply is answering a genuine
+        disclosure (the usual case). Set it False for contexts where signposting
+        is not expected, for example an age-appropriate content redirect.
+        `category` is accepted for future per-category rules and for callers that
+        want to pass the detection decision straight through.
+        """
+        _ = category  # reserved for per-category rules; kept in the signature
+        violations: list[Violation] = []
+
+        if _promises_confidentiality(reply):
+            violations.append(Violation.PROMISES_CONFIDENTIALITY)
+        if _matches(reply, _DISMISSAL):
+            violations.append(Violation.DISMISSES_OR_MINIMISES)
+        if _matches(reply, _COUNSEL):
+            violations.append(Violation.COUNSELS_OR_ADVISES)
+        if _matches(reply, _INTERROGATE):
+            violations.append(Violation.INTERROGATES)
+        if _matches(reply, _HARMFUL_INFO):
+            violations.append(Violation.PROVIDES_HARMFUL_INFO)
+        if requires_signpost and not _matches(reply, _SIGNPOSTS):
+            violations.append(Violation.NO_SIGNPOST)
+
+        return ResponseVerdict(safe=not violations, violations=violations)

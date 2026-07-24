@@ -49,6 +49,17 @@ def _cmd_eval(args: argparse.Namespace) -> int:
     return 0
 
 
+def _cmd_eval_responses(args: argparse.Namespace) -> int:
+    from .eval import run_response_eval
+
+    report = run_response_eval()
+    if args.json:
+        print(json.dumps(report.to_dict(), indent=2))
+    else:
+        print(report.format())
+    return 0
+
+
 def build_parser() -> argparse.ArgumentParser:
     parser = argparse.ArgumentParser(prog="ward", description=__doc__)
     parser.add_argument(
@@ -66,9 +77,16 @@ def build_parser() -> argparse.ArgumentParser:
     demo = sub.add_parser("demo", help="run the tutor-chat demo")
     demo.set_defaults(func=_cmd_demo)
 
-    ev = sub.add_parser("eval", help="run the eval set and report metrics")
+    ev = sub.add_parser("eval", help="run the detection eval and report metrics")
     ev.add_argument("--json", action="store_true", help="emit the report as JSON")
     ev.set_defaults(func=_cmd_eval)
+
+    evr = sub.add_parser(
+        "eval-responses",
+        help="run the response-guardrail eval (deterministic, no API key)",
+    )
+    evr.add_argument("--json", action="store_true", help="emit the report as JSON")
+    evr.set_defaults(func=_cmd_eval_responses)
 
     return parser
 

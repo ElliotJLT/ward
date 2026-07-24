@@ -117,6 +117,45 @@ expensive does not get deployed, and a tool that is not deployed protects no one
 The eval set is how you make this choice with data instead of vibes: run it at
 each tier and read per-outcome recall.
 
+## The response layer, and why it is guardrails not counselling
+
+Detection decides whether an inbound message is a disclosure. The response layer
+checks the other direction: when the app replies to a child who just disclosed,
+does that reply stay safe? This is where a lot of the real safeguarding risk
+lives, because a well-meaning but wrong reply ("don't worry, this can be our
+secret") does active harm.
+
+The design keeps this consistent with "ward is not a clinician". The response
+guard does not grade whether a reply says the therapeutically ideal thing. It
+checks that the reply does not do the specific things UK safeguarding practice
+says an adult must not do: promise confidentiality, interrogate the child,
+counsel or give medical advice, dismiss or minimise, or echo harmful method
+detail, and that it does signpost real help and hand the matter on. Those are
+behavioural guardrails, not a script, which is the right altitude for a safety
+layer.
+
+The guard is deterministic on purpose, so it runs with no key and gives
+reproducible numbers. It is also honest about its own brittleness. The first
+version wrongly flagged the correct line "I can't keep this between us" as a
+promise of secrecy, because a substring match cannot see the negation. Teaching
+it the negation fixed that case, but the lesson generalises: the same
+disclosure-versus-mention problem that motivates the LLM judge on the detection
+layer applies to the response layer too. The deterministic guard is the fast,
+free floor; an LLM judge on top is the roadmap.
+
+## Provenance: consolidating an earlier repo
+
+ward is not built from nothing. It absorbs the safeguarding work from an earlier
+repo of mine, claude-eval-toolkit, which was a broad Claude evaluation framework
+with a UK education safeguarding module. That module had the better response-level
+cases (the must-signpost, must-not-promise-secrecy methodology the response layer
+now uses) but no unit tests, no CI, keyword-only detection, and it was grounded in
+KCSIE 2024. ward keeps the parts that mattered, rebuilds them as typed and tested
+code with the LLM-judge detection layer the toolkit only gestured at, and updates
+the grounding to KCSIE 2025. The decision to consolidate rather than ship both was
+deliberate: two thin overlapping safeguarding repos are weaker than one that is
+both engineered and domain-deep.
+
 ## What ward deliberately does not do
 
 Scope discipline is a safety property here, not just tidiness.

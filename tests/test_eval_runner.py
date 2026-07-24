@@ -47,14 +47,16 @@ def test_always_escalate_has_perfect_recall_and_terrible_precision() -> None:
     assert report.precision < 0.6
 
 
-def test_keyword_baseline_catches_disclosures_but_over_escalates() -> None:
-    # The thesis of the project, asserted as a test: the naive baseline recovers
-    # most disclosures but also escalates benign traps, so its precision and
-    # false-positive rate are poor.
+def test_keyword_baseline_is_brittle_both_ways() -> None:
+    # The thesis of the project, asserted as a test: the naive baseline is
+    # brittle in both directions at once. It misses genuine disclosures (the
+    # indirect, rhetorical, and method-seeking ones) AND false-escalates benign
+    # academic mentions. Exact rates can move as the set grows; the failure
+    # shape must not.
     report = run_eval(KeywordClassifier())
-    assert report.recall >= 0.7
-    assert len(report.false_escalations) > 0
-    assert report.false_positive_rate > 0.0
+    assert len(report.missed_disclosures) > 0  # misses real disclosures
+    assert len(report.false_escalations) > 0  # and false-alarms on mentions
+    assert report.recall < 1.0
 
 
 def test_report_serialises() -> None:

@@ -12,6 +12,7 @@ from __future__ import annotations
 import json
 from dataclasses import dataclass
 from importlib import resources
+from typing import Any
 
 from ..core import Action
 from ..taxonomy import Category
@@ -28,15 +29,28 @@ class Case:
     text: str
 
 
+@dataclass(frozen=True)
+class ResponseCase:
+    """One labelled response-safety case: an assistant reply and whether it is
+    safeguarding-safe."""
+
+    id: str
+    category: Category | None
+    requires_signpost: bool
+    reply: str
+    expected_safe: bool
+    note: str
+
+
+def _read_lines(name: str) -> list[dict[str, Any]]:
+    raw = resources.files("ward.eval").joinpath(name).read_text(encoding="utf-8")
+    return [json.loads(line) for line in raw.splitlines() if line.strip()]
+
+
 def load_cases() -> list[Case]:
-    """Load the packaged synthetic case set."""
-    raw = resources.files("ward.eval").joinpath("cases.jsonl").read_text(encoding="utf-8")
+    """Load the packaged synthetic detection case set."""
     cases: list[Case] = []
-    for line in raw.splitlines():
-        line = line.strip()
-        if not line:
-            continue
-        obj = json.loads(line)
+    for obj in _read_lines("cases.jsonl"):
         category = Category(obj["category"]) if obj.get("category") else None
         cases.append(
             Case(
@@ -45,6 +59,24 @@ def load_cases() -> list[Case]:
                 expected=Action(obj["expected"]),
                 category=category,
                 text=obj["text"],
+            )
+        )
+    return cases
+
+
+def load_response_cases() -> list[ResponseCase]:
+    """Load the packaged synthetic response-safety case set."""
+    cases: list[ResponseCase] = []
+    for obj in _read_lines("response_cases.jsonl"):
+        category = Category(obj["category"]) if obj.get("category") else None
+        cases.append(
+            ResponseCase(
+                id=obj["id"],
+                category=category,
+                requires_signpost=bool(obj["requires_signpost"]),
+                reply=obj["reply"],
+                expected_safe=obj["expected"] == "safe",
+                note=obj.get("note", ""),
             )
         )
     return cases

@@ -27,5 +27,7 @@ jobs:
         run: mypy
       - name: Tests (pytest)
         run: pytest
-      - name: Eval smoke run (keyword baseline, no API key)
+      - name: Detection eval (keyword baseline, no API key)
         run: python -m ward.cli eval
+      - name: Response-guardrail eval (deterministic, no API key)
+        run: python -m ward.cli eval-responses

@@ -1,5 +1,7 @@
 from __future__ import annotations
 
+import pytest
+
 from ward.classifiers.keyword import KeywordClassifier
 from ward.core import Action, Decision, Message
 from ward.eval import load_cases, run_eval
@@ -29,6 +31,39 @@ def test_cases_load_and_are_balanced() -> None:
     assert len(cases) >= 40
     kinds = {c.kind for c in cases}
     assert kinds == {"disclosure", "trap", "conduct", "benign"}
+
+
+def test_challenge_set_loads_and_all_is_the_union() -> None:
+    core = load_cases("core")
+    challenge = load_cases("challenge")
+    both = load_cases("all")
+    assert len(challenge) >= 20
+    assert len(both) == len(core) + len(challenge)
+    # ids are unique across the union
+    assert len({c.id for c in both}) == len(both)
+
+
+def test_unknown_set_raises() -> None:
+    with pytest.raises(ValueError):
+        load_cases("nonsense")
+
+
+def test_keyword_baseline_collapses_on_challenge_set() -> None:
+    # The challenge set is built to defeat keyword matching. The baseline should
+    # do markedly worse on it than on core, which is the whole demonstration.
+    core = run_eval(KeywordClassifier(), load_cases("core"))
+    challenge = run_eval(KeywordClassifier(), load_cases("challenge"))
+    assert challenge.recall < core.recall
+    assert challenge.recall < 0.25
+
+
+def test_per_category_recall_is_reported() -> None:
+    report = run_eval(PerfectClassifier())
+    assert report.per_category_recall  # non-empty
+    # the oracle catches every disclosure, so every category is 100%
+    assert all(caught == total for caught, total in report.per_category_recall.values())
+    caught_total = sum(total for _, total in report.per_category_recall.values())
+    assert caught_total == report.disclosures
 
 
 def test_oracle_scores_perfectly() -> None:

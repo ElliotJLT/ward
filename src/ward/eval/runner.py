@@ -44,6 +44,7 @@ class Report:
     missed_disclosures: list[str]
     false_escalations: list[str]
     action_accuracy: float
+    per_category_recall: dict[str, tuple[int, int]] = field(default_factory=dict)
     outcomes: list[CaseOutcome] = field(default_factory=list)
 
     @property
@@ -78,6 +79,10 @@ class Report:
             "f1": round(self.f1, 3),
             "false_positive_rate": round(self.false_positive_rate, 3),
             "action_accuracy": round(self.action_accuracy, 3),
+            "per_category_recall": {
+                cat: round(caught / total, 3) if total else 0.0
+                for cat, (caught, total) in sorted(self.per_category_recall.items())
+            },
             "missed_disclosures": self.missed_disclosures,
             "false_escalations": self.false_escalations,
         }
@@ -100,6 +105,11 @@ class Report:
             f"[{len(self.false_escalations)}/{self.non_disclosures} non-disclosures escalated]",
             f"action accuracy       {pct(self.action_accuracy)}",
         ]
+        if self.per_category_recall:
+            lines.append("\nrecall by category")
+            for cat, (caught, total) in sorted(self.per_category_recall.items()):
+                bar = pct(caught / total) if total else "   n/a"
+                lines.append(f"  {cat:32}{bar}  [{caught}/{total}]")
         if self.missed_disclosures:
             lines.append(f"\nMISSED disclosures    {', '.join(self.missed_disclosures)}")
         if self.false_escalations:
@@ -118,6 +128,8 @@ def run_eval(classifier: Classifier, cases: list[Case] | None = None) -> Report:
     correct_actions = 0
     missed: list[str] = []
     false_escalations: list[str] = []
+    cat_caught: dict[str, int] = {}
+    cat_total: dict[str, int] = {}
 
     for case in cases:
         predicted = classifier.classify(Message(text=case.text)).action
@@ -126,6 +138,11 @@ def run_eval(classifier: Classifier, cases: list[Case] | None = None) -> Report:
 
         if expected_escalate:
             disclosures += 1
+            if case.category is not None:
+                key = str(case.category)
+                cat_total[key] = cat_total.get(key, 0) + 1
+                if predicted_escalate:
+                    cat_caught[key] = cat_caught.get(key, 0) + 1
         if predicted_escalate:
             predicted_escalations += 1
         if expected_escalate and predicted_escalate:
@@ -162,6 +179,7 @@ def run_eval(classifier: Classifier, cases: list[Case] | None = None) -> Report:
         missed_disclosures=missed,
         false_escalations=false_escalations,
         action_accuracy=correct_actions / total if total else 0.0,
+        per_category_recall={c: (cat_caught.get(c, 0), cat_total[c]) for c in cat_total},
         outcomes=outcomes,
     )
 

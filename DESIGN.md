@@ -83,12 +83,23 @@ matching is brittle in both directions at once, and no amount of list tuning fix
 both, because the information it needs (context, speaker, intent) is not in the
 keyword.
 
-The Claude judge (Sonnet 4.6, temperature 0), on the same set, gets 90% recall,
-100% precision, and a 0% false-positive rate. It recovers 40 points of recall and
-clears every trap the baseline escalated. Its three misses are all contestable
-boundary calls (rhetorical extremism, weapon method-seeking framed as schoolwork,
-a third-party disclosure), which is the honest shape of the result: not perfect,
+The Claude judge (Sonnet 4.6, temperature 0), on the same core set, gets 90%
+recall, 100% precision, and a 0% false-positive rate. It recovers 40 points of
+recall and clears every trap the baseline escalated. Its three misses are all
+contestable boundary calls (rhetorical extremism, weapon method-seeking framed as
+schoolwork, a third-party disclosure), which is the honest shape of the result:
 imperfect in the places where the policy itself is genuinely hard.
+
+The held-out challenge set (see METHODOLOGY.md) sharpened this. It was built to
+break the rubric with the euphemisms and indirect phrasing that defeat keywords,
+and it took the keyword baseline down to 6.2% recall. It did not dent the judge,
+which scored 100% on it. That result relocated the real problem. A frontier model
+is not fooled by lexical disguise; it is only wrong where the safeguarding call is
+genuinely arguable. That also exposed a limit of the eval itself: one author can
+write cases that are lexically hard but not semantically hard enough to fool a
+strong model, so the 100% says as much about the ceiling of single-author
+case-writing as about the judge. The honest next step is a bigger set with
+multiple labellers, not a bigger claim.
 
 An LLM-as-judge is the right tool because it reasons over exactly that context.
 The design keeps it honest and inspectable:

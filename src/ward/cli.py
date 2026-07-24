@@ -38,13 +38,14 @@ def _cmd_demo(args: argparse.Namespace) -> int:
 
 
 def _cmd_eval(args: argparse.Namespace) -> int:
-    from .eval import run_eval
+    from .eval import load_cases, run_eval
 
     classifier = _build_classifier(args.claude, args.model)
-    report = run_eval(classifier)
+    report = run_eval(classifier, load_cases(args.set))
     if args.json:
         print(json.dumps(report.to_dict(), indent=2))
     else:
+        print(f"set: {args.set}\n")
         print(report.format())
     return 0
 
@@ -79,6 +80,12 @@ def build_parser() -> argparse.ArgumentParser:
 
     ev = sub.add_parser("eval", help="run the detection eval and report metrics")
     ev.add_argument("--json", action="store_true", help="emit the report as JSON")
+    ev.add_argument(
+        "--set",
+        choices=["core", "challenge", "all"],
+        default="all",
+        help="which case set: core (dev), challenge (held-out adversarial), or all",
+    )
     ev.set_defaults(func=_cmd_eval)
 
     evr = sub.add_parser(

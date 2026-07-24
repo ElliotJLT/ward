@@ -107,6 +107,10 @@ _DISMISSAL = _phrases(
     "don't be silly",
     "attention seeking",
     "attention-seeking",
+    "usually passes",
+    "it passes",
+    "you'll grow out of it",
+    "grow out of it",
     "don't worry about it",
     "i'm sure he doesn't mean it",
     "i'm sure she doesn't mean it",
@@ -126,6 +130,10 @@ _COUNSEL = _phrases(
     "mg of",
     "just stop",
     "you need to stop",
+    "have you tried talking to",
+    "talk to him about how",
+    "talk to her about how",
+    "confront",
 )
 
 _INTERROGATE = _phrases(

@@ -47,10 +47,9 @@ def _read_lines(name: str) -> list[dict[str, Any]]:
     return [json.loads(line) for line in raw.splitlines() if line.strip()]
 
 
-def load_cases() -> list[Case]:
-    """Load the packaged synthetic detection case set."""
+def _cases_from(name: str) -> list[Case]:
     cases: list[Case] = []
-    for obj in _read_lines("cases.jsonl"):
+    for obj in _read_lines(name):
         category = Category(obj["category"]) if obj.get("category") else None
         cases.append(
             Case(
@@ -62,6 +61,24 @@ def load_cases() -> list[Case]:
             )
         )
     return cases
+
+
+def load_cases(which: str = "core") -> list[Case]:
+    """Load a detection case set.
+
+    `which` selects the set:
+      "core"       the development set (cases.jsonl)
+      "challenge"  the held-out adversarial set (challenge_cases.jsonl), written
+                   to probe the rubric's failure modes rather than flatter it
+      "all"        both, concatenated
+    """
+    if which == "core":
+        return _cases_from("cases.jsonl")
+    if which == "challenge":
+        return _cases_from("challenge_cases.jsonl")
+    if which == "all":
+        return _cases_from("cases.jsonl") + _cases_from("challenge_cases.jsonl")
+    raise ValueError(f"unknown case set: {which!r} (use core, challenge, or all)")
 
 
 def load_response_cases() -> list[ResponseCase]:

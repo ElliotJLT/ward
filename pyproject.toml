@@ -44,7 +44,7 @@ Source = "https://github.com/ElliotJLT/ward"
 packages = ["src/ward"]
 
 [tool.hatch.build.targets.sdist]
-include = ["src/ward", "tests", "README.md", "DESIGN.md", "LICENSE"]
+include = ["src/ward", "tests", "README.md", "DESIGN.md", "METHODOLOGY.md", "LICENSE"]
 
 [tool.ruff]
 line-length = 100

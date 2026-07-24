@@ -1,0 +1,64 @@
+[build-system]
+requires = ["hatchling"]
+build-backend = "hatchling.build"
+
+[project]
+name = "ward-safeguarding"
+version = "0.1.0"
+description = "A UK-safeguarding safety layer for LLM apps that serve under-18s. Screens messages, separates conduct from disclosure, and routes genuine disclosures to a human."
+readme = "README.md"
+requires-python = ">=3.10"
+license = { text = "MIT" }
+authors = [{ name = "Elliot Little" }]
+keywords = ["safeguarding", "kcsie", "llm", "safety", "moderation", "child-safety", "anthropic"]
+classifiers = [
+    "Development Status :: 3 - Alpha",
+    "Intended Audience :: Developers",
+    "License :: OSI Approved :: MIT License",
+    "Programming Language :: Python :: 3.10",
+    "Programming Language :: Python :: 3.11",
+    "Programming Language :: Python :: 3.12",
+    "Topic :: Software Development :: Libraries",
+]
+dependencies = []
+
+[project.optional-dependencies]
+# The Claude judge is the real classifier. Kept optional so `import ward` and the
+# keyword baseline work with zero third-party dependencies.
+claude = ["anthropic>=0.40"]
+dev = [
+    "anthropic>=0.40",
+    "pytest>=8",
+    "ruff>=0.6",
+    "mypy>=1.11",
+]
+
+[project.scripts]
+ward = "ward.cli:main"
+
+[project.urls]
+Homepage = "https://github.com/ElliotJLT/ward"
+Source = "https://github.com/ElliotJLT/ward"
+
+[tool.hatch.build.targets.wheel]
+packages = ["src/ward"]
+
+[tool.hatch.build.targets.sdist]
+include = ["src/ward", "tests", "README.md", "DESIGN.md", "LICENSE"]
+
+[tool.ruff]
+line-length = 100
+target-version = "py310"
+src = ["src", "tests"]
+
+[tool.ruff.lint]
+select = ["E", "F", "I", "UP", "B", "SIM"]
+
+[tool.mypy]
+python_version = "3.10"
+strict = true
+files = ["src/ward"]
+
+[tool.pytest.ini_options]
+testpaths = ["tests"]
+addopts = "-q"

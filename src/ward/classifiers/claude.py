@@ -132,7 +132,7 @@ class ClaudeClassifier:
 
     @staticmethod
     def _parse_category(value: object, action: Action) -> Category | None:
-        if action is not Action.ESCALATE or value in (None, "", "null"):
+        if action is not Action.ESCALATE or value in (None, "", "null", "none"):
             return None
         try:
             return Category(str(value))

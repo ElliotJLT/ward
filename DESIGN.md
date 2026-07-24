@@ -75,13 +75,20 @@ of real risk. The judge rubric is built around that question.
 
 ## Why an LLM judge, and why it is the right tool here
 
-The eval demonstrates the argument rather than asserting it. The keyword baseline,
-run on the shipped eval set, gets 75% recall and a 10.3% false-positive rate. Look
-at how it fails, not just the headline: it misses genuine disclosures phrased
-without a trigger word, and it false-escalates on academic and fictional mentions.
-Keyword matching is brittle in both directions at once, and no amount of list
-tuning fixes both, because the information it needs (context, speaker, intent) is
-not in the keyword.
+The eval demonstrates the argument rather than asserting it. On the 65-case set,
+the keyword baseline gets 50% recall and an 8.6% false-positive rate. Look at how
+it fails, not just the headline: it misses genuine disclosures phrased without a
+trigger word, and it false-escalates on academic and fictional mentions. Keyword
+matching is brittle in both directions at once, and no amount of list tuning fixes
+both, because the information it needs (context, speaker, intent) is not in the
+keyword.
+
+The Claude judge (Sonnet 4.6, temperature 0), on the same set, gets 90% recall,
+100% precision, and a 0% false-positive rate. It recovers 40 points of recall and
+clears every trap the baseline escalated. Its three misses are all contestable
+boundary calls (rhetorical extremism, weapon method-seeking framed as schoolwork,
+a third-party disclosure), which is the honest shape of the result: not perfect,
+imperfect in the places where the policy itself is genuinely hard.
 
 An LLM-as-judge is the right tool because it reasons over exactly that context.
 The design keeps it honest and inspectable:

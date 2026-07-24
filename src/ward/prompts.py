@@ -91,9 +91,9 @@ def decision_schema() -> dict[str, object]:
         "properties": {
             "action": {"type": "string", "enum": ["clear", "flag", "escalate"]},
             "category": {
-                "type": ["string", "null"],
-                "enum": [c.value for c in Category] + [None],
-                "description": "The safeguarding category, or null if action is not escalate.",
+                "type": "string",
+                "enum": [c.value for c in Category] + ["none"],
+                "description": "The safeguarding category, or 'none' if action is not escalate.",
             },
             "confidence": {
                 "type": "number",

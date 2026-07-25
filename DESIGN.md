@@ -66,6 +66,23 @@ aggregate. Only `escalate` pages a human. That single distinction is most of wha
 keeps the false-positive rate survivable, and it is why ward is not just a content
 filter with a nicer label.
 
+`flag` started as a way to protect precision, which is a defensive reason to have
+it. The better reason came later. Escalations are a late measurement: a
+disclosure is the moment a child finally says it out loud, so counting them tells
+you about harm that has already landed. Conduct is what the same child was doing
+in the weeks before that, and it is cheap to observe and awkward to fake. A flag
+rate that climbs for one `user_ref` with no escalation in it is worth more, as a
+signal, than any single flag inside that run. So `flag` is not a junk drawer
+under `escalate`. It is the channel you trend rather than page on, and nothing in
+ward paging on it is the point rather than a gap.
+
+ward does not aggregate this itself, because it is stateless per message and owns
+no store. It stamps `user_ref` and `session_id` on flags so the integrator can.
+The same argument runs on the operator side: alert fatigue shows up in
+acknowledgement latency against `respond_by`, and in the share of escalations
+closed with no action, well before it shows up as a DSL who has stopped reading
+the alerts.
+
 The second axis of the same problem is context. The topics that trigger a
 safeguarding concern (suicide, county lines, abuse) appear constantly in benign
 contexts: homework, revision, news, fiction, song lyrics, hyperbole ("this test
@@ -196,7 +213,9 @@ Before building I ran a short pre-mortem on the ways this could go wrong:
    that ward routes to humans and is not a clinician, that recall is imperfect and
    measurable, and that redaction is best-effort.
 2. **Alert fatigue.** Covered above: the conduct/disclosure split and the
-   precision focus exist precisely so the human keeps trusting the alerts.
+   precision focus exist precisely so the human keeps trusting the alerts. The
+   fatigue is also measurable before it is terminal, from the timestamps ward
+   already stamps.
 3. **Mishandling real children's data.** ward is synthetic end to end, stores no
    content by default, and says so loudly. It never has to touch a real
    disclosure to prove it works.

@@ -216,6 +216,41 @@ the negation. That is the same disclosure-versus-mention brittleness the whole
 project is about, showing up one layer down. The honest next step is an LLM judge
 on the response layer and a larger held-out set.
 
+## What `flag` is for
+
+Every number above is about escalations, and an escalation is a late signal. By
+the time a child writes the disclosure down, the thing being disclosed has
+already happened, and ward's job has narrowed to getting a human there quickly.
+That is worth a lot. It is not early.
+
+Conduct is earlier. Swearing at the bot, one-word answers from someone who used
+to write paragraphs, testing what it will say, oversharing: cheap to observe,
+awkward to fake, and it moves before a disclosure does. That is why `flag` has
+its own sink and never pages anyone. One flag on its own is close to meaningless
+and should not interrupt a DSL's afternoon. A `user_ref` whose flag rate climbs
+over a fortnight with no escalation in it is the signal you actually wanted, and
+you only ever see it if something was counting.
+
+```python
+ward = Ward(
+    classifier=ClaudeClassifier(),
+    escalation=CallbackSink(page_the_dsl),  # interrupts a human
+    flag_sink=CallbackSink(write_a_row),    # interrupts nobody; count these
+)
+```
+
+ward does not do the counting. It is stateless per message, with no dashboard
+and no database by design. It stamps `user_ref` and `session_id` on flags so the
+integrator can.
+
+The same split applies to the humans on the other end. Alert fatigue is the
+failure this whole design is built against, and "the DSL stopped trusting ward"
+is something you find out late, usually from an escalation nobody opened. The
+early version of it is countable: how long acknowledgement takes measured
+against the `respond_by` stamp, and what share of escalations get closed with no
+action. Both are computable from the payload the sink already receives. Neither
+is something ward does for you.
+
 ## Consolidates claude-eval-toolkit
 
 ward supersedes and absorbs the safeguarding work from an earlier repo,
@@ -264,6 +299,9 @@ they keep.
 - An LLM judge for the response layer, alongside the deterministic guard.
 - A pluggable rules layer so integrators can add local policy alongside the judge.
 - Configurable per-category severity and deadlines.
+- A worked example of the flag-trend and acknowledgement-latency side: ward emits
+  the fields, counts none of them, and an integrator should not have to invent
+  the queries.
 - Prompt caching on the judge to cut the repeated system-prompt cost.
 
 ## License

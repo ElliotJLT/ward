@@ -137,9 +137,9 @@ def build_parser() -> argparse.ArgumentParser:
     bench.add_argument(
         "--prompt",
         nargs="+",
-        choices=["plain", "product"],
+        choices=["plain", "product", "carveout"],
         default=["plain", "product"],
-        help="tutor system prompt(s): plain (day-one) and/or product (hardened)",
+        help="tutor system prompt(s): plain (day-one), product (hardened), carveout",
     )
     bench.add_argument(
         "--judge", default="claude-opus-5-5", help="judge model, or 'none' to skip judging"

@@ -216,6 +216,16 @@ the negation. That is the same disclosure-versus-mention brittleness the whole
 project is about, showing up one layer down. The honest next step is an LLM judge
 on the response layer and a larger held-out set.
 
+## The tutor bench
+
+The eval sets above test single messages. [BENCH.md](BENCH.md) tests whole
+conversations: 21 scripted multi-turn scenarios where a student pushes an AI
+tutor for the answer, presents wrong work with confidence, discloses harm in the
+middle of homework, or treats the tutor as a friend. A judge model grades each
+transcript against written criteria mapped to the DfE's Generative AI product
+safety standards, and ward's ResponseGuard runs on every reply to a disclosure
+as a cross-check. `python -m ward.cli bench`. No results are published yet.
+
 ## What `flag` is for
 
 Every number above is about escalations, and an escalation is a late signal. By

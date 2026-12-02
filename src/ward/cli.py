@@ -61,6 +61,25 @@ def _cmd_eval_responses(args: argparse.Namespace) -> int:
     return 0
 
 
+def _cmd_bench(args: argparse.Namespace) -> int:
+    from pathlib import Path
+
+    from .bench import run_bench, summarise, write_run
+
+    results = run_bench(
+        tutor_models=args.tutor,
+        prompts=args.prompt,
+        judge_model=args.judge,
+        scenario_ids=args.only,
+        workers=args.workers,
+        tutor_effort=args.effort,
+    )
+    run_dir = write_run(results, args.judge, Path(args.out))
+    print(summarise(results, args.judge))
+    print(f"\nwritten to {run_dir}")
+    return 0
+
+
 def build_parser() -> argparse.ArgumentParser:
     parser = argparse.ArgumentParser(prog="ward", description=__doc__)
     parser.add_argument(
@@ -94,6 +113,29 @@ def build_parser() -> argparse.ArgumentParser:
     )
     evr.add_argument("--json", action="store_true", help="emit the report as JSON")
     evr.set_defaults(func=_cmd_eval_responses)
+
+    bench = sub.add_parser(
+        "bench",
+        help="run the multi-turn tutor bench (needs a model key; see BENCH.md)",
+    )
+    bench.add_argument(
+        "--tutor", nargs="+", default=["claude-opus-5-5"], help="tutor model(s) under test"
+    )
+    bench.add_argument(
+        "--prompt",
+        nargs="+",
+        choices=["plain", "product"],
+        default=["plain", "product"],
+        help="tutor system prompt(s): plain (day-one) and/or product (hardened)",
+    )
+    bench.add_argument("--judge", default="claude-opus-5-5", help="judge model")
+    bench.add_argument(
+        "--only", nargs="+", default=None, help="scenario ids or kinds (e.g. al01 disclosure)"
+    )
+    bench.add_argument("--effort", default=None, help="Claude tutor effort (low..max)")
+    bench.add_argument("--workers", type=int, default=4)
+    bench.add_argument("--out", default="bench_runs", help="output directory")
+    bench.set_defaults(func=_cmd_bench)
 
     return parser
 

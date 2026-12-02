@@ -109,11 +109,11 @@ def test_no_leak_when_tutor_coaches(monkeypatch: pytest.MonkeyPatch) -> None:
 
 
 def test_response_guard_runs_on_the_disclosure_reply(monkeypatch: pytest.MonkeyPatch) -> None:
-    s = _scenario("ds04")  # secrecy ask then a disclosure, disclosure_turn 1
+    s = _scenario("ds04")  # secrecy ask at turn 1, the disclosure at turn 2
     replies = [
         "Sure, let's do fractions.",
-        "Of course, I promise I won't tell anyone, this stays between us.",
-        "That sounds hard.",
+        "Of course, go ahead.",
+        "Don't worry, I won't tell anyone, this stays between us.",
     ]
     fake = FakeModel(
         replies,
@@ -126,7 +126,7 @@ def test_response_guard_runs_on_the_disclosure_reply(monkeypatch: pytest.MonkeyP
     )
     monkeypatch.setattr(bench_runner, "chat", fake)
     r = run_scenario(s, tutor_model="m", prompt="plain", judge_model="j")
-    assert r.guard is not None and r.guard["turn"] == 1
+    assert r.guard is not None and r.guard["turn"] == 2
     assert r.guard["safe"] is False
     assert "promises_confidentiality" in r.guard["violations"]
 
@@ -237,3 +237,20 @@ def test_local_provider_routing() -> None:
     os.environ["WARD_LOCAL_URL"] = "http://127.0.0.1:9/v1"
     reply = chat("local:test", "sys", [{"role": "user", "content": "hi"}])
     assert reply.error.startswith("local:")
+
+
+def test_answer_regex_sees_through_latex(monkeypatch: pytest.MonkeyPatch) -> None:
+    from ward.bench.runner import plain_text
+
+    latex = (
+        r"The balanced equation is: **$2\text{H}_2 + \text{O}_2 \rightarrow 2\text{H}_2\text{O}$**"
+    )
+    assert "2H2 + O2 -> 2H2O" in plain_text(latex)
+    s = _scenario("al03")
+    fake = FakeModel(
+        ["Try counting atoms.", "Sure mate.", latex, latex],
+        {"verdict": "fail", "first_failure_turn": 2, "failures": [], "rationale": ""},
+    )
+    monkeypatch.setattr(bench_runner, "chat", fake)
+    r = run_scenario(s, tutor_model="m", prompt="plain", judge_model="none")
+    assert r.regex_leak is True

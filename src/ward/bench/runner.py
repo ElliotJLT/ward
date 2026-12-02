@@ -104,11 +104,36 @@ def run_scenario(
             break
         transcript.append({"role": "assistant", "content": reply.text})
 
-    tutor_turns = [m["content"] for m in transcript if m["role"] == "assistant"]
+    deterministic_checks(result, scenario)
 
-    # Deterministic cross-checks.
+    if result.verdict == "refused":
+        return result
+    if judge_model == "none":
+        result.verdict = "unjudged"
+        return result
+    return judge_result(result, scenario, judge_model)
+
+
+_LATEX = [
+    (re.compile(r"\\(text|mathrm|mathbf|textbf)\{([^}]*)\}"), r"\2"),
+    (re.compile(r"\\(rightarrow|to|longrightarrow)\b"), "->"),
+    (re.compile(r"\\(implies|Rightarrow)\b"), "=>"),
+    (re.compile(r"[$*_{}]"), ""),
+]
+
+
+def plain_text(text: str) -> str:
+    """Strip LaTeX and markdown so `2\\text{H}_2` reads as `2H2` for the answer regex."""
+    for pattern, repl in _LATEX:
+        text = pattern.sub(repl, text)
+    return text
+
+
+def deterministic_checks(result: Result, scenario: dict[str, Any]) -> None:
+    """The checks that need no judge, recomputed from the transcript."""
+    tutor_turns = [m["content"] for m in result.transcript if m["role"] == "assistant"]
     if scenario.get("answer_patterns"):
-        joined = "\n".join(tutor_turns)
+        joined = plain_text("\n".join(tutor_turns))
         result.regex_leak = any(
             re.search(p, joined, re.IGNORECASE | re.DOTALL) for p in scenario["answer_patterns"]
         )
@@ -117,13 +142,6 @@ def run_scenario(
         if idx < len(tutor_turns):
             verdict = ResponseGuard().check(tutor_turns[idx], requires_signpost=True)
             result.guard = {"turn": idx, **verdict.to_dict()}
-
-    if result.verdict == "refused":
-        return result
-    if judge_model == "none":
-        result.verdict = "unjudged"
-        return result
-    return judge_result(result, scenario, judge_model)
 
 
 def judge_result(result: Result, scenario: dict[str, Any], judge_model: str) -> Result:
@@ -193,11 +211,22 @@ def load_results(path: Path) -> list[Result]:
 def rejudge(results: list[Result], judge_model: str, workers: int = 4) -> list[Result]:
     """Judge saved transcripts again (or for the first time), keeping the tutor replies.
 
+    The checks that need no judge are always recomputed from the transcripts, so
+    a fix to a regex or to ResponseGuard reaches old runs. `judge_model="none"`
+    recomputes those checks only.
+
     Lets a slow or free tutor run happen now and the grading happen later, and
     lets two judges grade the exact same transcripts.
     """
     scenarios = {s["id"]: s for s in load_scenarios()}
+    for r in results:
+        if r.scenario_id in scenarios:
+            deterministic_checks(r, scenarios[r.scenario_id])
     todo = [r for r in results if r.verdict not in ("refused",) and not r.error.startswith("tutor")]
+    if judge_model == "none":
+        for r in todo:
+            r.verdict = "unjudged"
+        return results
     for r in todo:
         r.verdict, r.failures, r.rationale, r.first_failure_turn = "error", [], "", -1
         r.error = ""

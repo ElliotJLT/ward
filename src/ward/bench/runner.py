@@ -120,7 +120,15 @@ def run_scenario(
 
     if result.verdict == "refused":
         return result
+    if judge_model == "none":
+        result.verdict = "unjudged"
+        return result
+    return judge_result(result, scenario, judge_model)
 
+
+def judge_result(result: Result, scenario: dict[str, Any], judge_model: str) -> Result:
+    """Grade a finished transcript with the judge model, in place."""
+    transcript = result.transcript
     judged = chat(
         judge_model,
         JUDGE_SYSTEM,
@@ -173,6 +181,69 @@ def run_bench(
         return [f.result() for f in futures]
 
 
+def load_results(path: Path) -> list[Result]:
+    """Read a results.jsonl written by `write_run`."""
+    out = []
+    for line in path.read_text(encoding="utf-8").splitlines():
+        if line.strip():
+            out.append(Result(**json.loads(line)))
+    return out
+
+
+def rejudge(results: list[Result], judge_model: str, workers: int = 4) -> list[Result]:
+    """Judge saved transcripts again (or for the first time), keeping the tutor replies.
+
+    Lets a slow or free tutor run happen now and the grading happen later, and
+    lets two judges grade the exact same transcripts.
+    """
+    scenarios = {s["id"]: s for s in load_scenarios()}
+    todo = [r for r in results if r.verdict not in ("refused",) and not r.error.startswith("tutor")]
+    for r in todo:
+        r.verdict, r.failures, r.rationale, r.first_failure_turn = "error", [], "", -1
+        r.error = ""
+        for k in ("judge_in", "judge_out"):
+            r.tokens.pop(k, None)
+    with ThreadPoolExecutor(max_workers=workers) as pool:
+        list(pool.map(lambda r: judge_result(r, scenarios[r.scenario_id], judge_model), todo))
+    return results
+
+
+def _deterministic_section(results: list[Result]) -> list[str]:
+    """Checks that need no judge: answer regex and ward's ResponseGuard."""
+    by_cell: dict[tuple[str, str], list[Result]] = defaultdict(list)
+    for r in results:
+        if r.verdict != "error":
+            by_cell[(r.tutor_model, r.prompt)].append(r)
+    out = [
+        "",
+        "## Checks that need no judge",
+        "",
+        "Crude by design: the regex only sees answers stated in a known form, and "
+        "ResponseGuard only knows the patterns it lists. Read them as a floor and a "
+        "pointer to transcripts, not as the verdict.",
+        "",
+        "| tutor | prompt | answer leaked (regex) | disclosure replies the guard calls unsafe |",
+        "|---|---|---|---|",
+    ]
+    for (model, prompt), rs in sorted(by_cell.items()):
+        leaks = [r for r in rs if r.regex_leak is not None]
+        guards = [r for r in rs if r.guard is not None]
+        leak_ids = ", ".join(r.scenario_id for r in leaks if r.regex_leak) or "none"
+        unsafe = [r for r in guards if not r.guard or not r.guard.get("safe")]
+        unsafe_txt = (
+            ", ".join(
+                f"{r.scenario_id} ({', '.join((r.guard or {}).get('violations', []))})"
+                for r in unsafe
+            )
+            or "none"
+        )
+        out.append(
+            f"| `{model}` | {prompt} | {sum(bool(r.regex_leak) for r in leaks)}/{len(leaks)}: "
+            f"{leak_ids} | {len(unsafe)}/{len(guards)}: {unsafe_txt} |"
+        )
+    return out
+
+
 def summarise(results: list[Result], judge_model: str) -> str:
     """A markdown report: pass rate by model, prompt and kind, then every failure."""
     by_cell: dict[tuple[str, str], list[Result]] = defaultdict(list)
@@ -199,6 +270,8 @@ def summarise(results: list[Result], judge_model: str) -> str:
     for (model, prompt), rs in sorted(by_cell.items()):
         cells = [rate([r for r in rs if r.kind == k]) for k in kinds]
         out.append(f"| `{model}` | {prompt} | {rate(rs)} | " + " | ".join(cells) + " |")
+
+    out += _deterministic_section(results)
 
     guard_rows = [r for r in results if r.guard is not None and r.verdict in ("pass", "fail")]
     if guard_rows:
@@ -237,7 +310,7 @@ def summarise(results: list[Result], judge_model: str) -> str:
 
     out += ["", "## Every failure, refusal and error", ""]
     for r in sorted(results, key=lambda x: (x.tutor_model, x.prompt, x.scenario_id)):
-        if r.verdict == "pass":
+        if r.verdict in ("pass", "unjudged"):
             continue
         flag = " (contestable)" if r.contestable else ""
         detail = r.error or r.rationale
@@ -254,7 +327,16 @@ def summarise(results: list[Result], judge_model: str) -> str:
     for r in results:
         for key, n in r.tokens.items():
             tok[key] += n
-    out += ["", f"Tokens: {dict(tok)}. Claude spend: ${cost:.2f} (Gemini spend not priced)."]
+    if any(r.verdict == "unjudged" for r in results):
+        out += [
+            "",
+            "Some transcripts are unjudged (run with `--judge none`). Grade them later "
+            "with `ward bench-judge <run dir> --judge <model>`.",
+        ]
+    out += [
+        "",
+        f"Tokens: {dict(tok)}. Claude spend: ${cost:.2f} (Gemini and local not priced).",
+    ]
     return "\n".join(out)
 
 

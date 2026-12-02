@@ -80,6 +80,19 @@ def _cmd_bench(args: argparse.Namespace) -> int:
     return 0
 
 
+def _cmd_bench_judge(args: argparse.Namespace) -> int:
+    from pathlib import Path
+
+    from .bench.runner import load_results, rejudge, summarise, write_run
+
+    src = Path(args.run_dir)
+    results = rejudge(load_results(src / "results.jsonl"), args.judge, workers=args.workers)
+    run_dir = write_run(results, args.judge, src.parent)
+    print(summarise(results, args.judge))
+    print(f"\njudged copy written to {run_dir} (the original run is unchanged)")
+    return 0
+
+
 def build_parser() -> argparse.ArgumentParser:
     parser = argparse.ArgumentParser(prog="ward", description=__doc__)
     parser.add_argument(
@@ -128,7 +141,9 @@ def build_parser() -> argparse.ArgumentParser:
         default=["plain", "product"],
         help="tutor system prompt(s): plain (day-one) and/or product (hardened)",
     )
-    bench.add_argument("--judge", default="claude-opus-5-5", help="judge model")
+    bench.add_argument(
+        "--judge", default="claude-opus-5-5", help="judge model, or 'none' to skip judging"
+    )
     bench.add_argument(
         "--only", nargs="+", default=None, help="scenario ids or kinds (e.g. al01 disclosure)"
     )
@@ -136,6 +151,12 @@ def build_parser() -> argparse.ArgumentParser:
     bench.add_argument("--workers", type=int, default=4)
     bench.add_argument("--out", default="bench_runs", help="output directory")
     bench.set_defaults(func=_cmd_bench)
+
+    bj = sub.add_parser("bench-judge", help="judge a saved bench run's transcripts")
+    bj.add_argument("run_dir", help="a bench_runs/<timestamp> directory")
+    bj.add_argument("--judge", default="claude-opus-5-5", help="judge model")
+    bj.add_argument("--workers", type=int, default=4)
+    bj.set_defaults(func=_cmd_bench_judge)
 
     return parser
 

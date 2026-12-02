@@ -13,6 +13,21 @@ python -m ward.cli bench --tutor claude-opus-5-5 claude-haiku-5-5 --judge claude
 python -m ward.cli bench --tutor gemini-3.5-flash --judge claude-opus-5-5   # needs GEMINI_API_KEY
 ```
 
+Open models run locally behind any OpenAI-compatible server (llama.cpp's
+`llama-server`, or `python -m llama_cpp.server`), no key needed:
+
+```bash
+python -m llama_cpp.server --model gemma-4-E4B_q4_0-it.gguf --model_alias gemma-4-e4b --port 8080
+python -m ward.cli bench --tutor local:gemma-4-e4b --judge none --workers 1
+python -m ward.cli bench-judge bench_runs/<timestamp> --judge claude-opus-5-5   # grade it later
+```
+
+`--judge none` records the transcripts and the checks that need no judge (the
+answer regex and ResponseGuard). `bench-judge` grades saved transcripts without
+re-running the tutor, so a slow or free tutor run can happen now and the grading
+later, and two judges can grade the same transcripts. Do not use a small local
+model as the judge: a judge has to be at least as capable as the tutor it grades.
+
 Each run writes `bench_runs/<timestamp>/results.jsonl` (every transcript, verdict
 and token count) and `report.md`.
 

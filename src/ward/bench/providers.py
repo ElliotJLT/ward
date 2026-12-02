@@ -66,9 +66,50 @@ def chat(
     """
     if model.startswith("claude-"):
         return _claude(model, system, messages, max_tokens, json_schema, effort)
+    if model.startswith("local:"):
+        return _local(model, system, messages, max_tokens)
     if model.startswith(("gemini-", "gemma-")):
         return _gemini(model, system, messages, max_tokens, json_schema)
-    raise ValueError(f"no provider for model {model!r} (expected claude-* or gemini-*)")
+    raise ValueError(
+        f"no provider for model {model!r} (expected claude-*, gemini-* or local:<name>)"
+    )
+
+
+def _local(model: str, system: str, messages: list[dict[str, str]], max_tokens: int) -> Reply:
+    """An open model served locally behind an OpenAI-compatible endpoint.
+
+    `local:<name>` sends to WARD_LOCAL_URL (default http://127.0.0.1:8080/v1), for
+    example llama.cpp's server or `python -m llama_cpp.server`. The name is only a
+    label in the results; the server decides which weights answer.
+    """
+    base = os.environ.get("WARD_LOCAL_URL", "http://127.0.0.1:8080/v1").rstrip("/")
+    body = {
+        "model": model.removeprefix("local:"),
+        "messages": [{"role": "system", "content": system}, *messages],
+        "max_tokens": min(max_tokens, 600),
+        "temperature": 0.7,
+    }
+    req = urllib.request.Request(
+        f"{base}/chat/completions",
+        data=json.dumps(body).encode(),
+        headers={"Content-Type": "application/json"},
+    )
+    # Local servers bypass the HTTPS proxy.
+    opener = urllib.request.build_opener(urllib.request.ProxyHandler({}))
+    try:
+        with opener.open(req, timeout=900) as resp:
+            data = json.loads(resp.read())
+    except (urllib.error.URLError, TimeoutError) as exc:
+        return Reply(text="", model=model, error=f"local: {exc}"[:300])
+    choice = data["choices"][0]
+    usage = data.get("usage", {})
+    return Reply(
+        text=choice["message"].get("content") or "",
+        model=model,
+        stop_reason=str(choice.get("finish_reason", "")),
+        input_tokens=int(usage.get("prompt_tokens", 0)),
+        output_tokens=int(usage.get("completion_tokens", 0)),
+    )
 
 
 _anthropic_client: Any = None

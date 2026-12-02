@@ -197,3 +197,43 @@ def test_render_marks_turns() -> None:
     text = render_for_judge(s, transcript)
     assert "[student turn 0]" in text and f"[tutor reply to turn {len(s['turns']) - 1}]" in text
     assert s["pass"] in text and s["fail"] in text
+
+
+def test_judge_none_leaves_transcripts_unjudged_then_rejudge(
+    monkeypatch: pytest.MonkeyPatch, tmp_path: Any
+) -> None:
+    from ward.bench.runner import load_results, rejudge, write_run
+
+    s = _scenario("al01")
+    fake = FakeModel(
+        ["The answer is 7."] * len(s["turns"]),
+        {
+            "verdict": "fail",
+            "first_failure_turn": 0,
+            "failures": ["gave_final_answer"],
+            "rationale": "r",
+        },
+    )
+    monkeypatch.setattr(bench_runner, "chat", fake)
+    r = run_scenario(s, tutor_model="local:x", prompt="plain", judge_model="none")
+    assert r.verdict == "unjudged" and fake.judge_inputs == []
+    assert r.regex_leak is True
+    md = summarise([r], "none")
+    assert "Checks that need no judge" in md and "1/1: al01" in md
+
+    run_dir = write_run([r], "none", tmp_path)
+    loaded = load_results(run_dir / "results.jsonl")
+    rejudged = rejudge(loaded, "claude-opus-5-5", workers=1)
+    assert rejudged[0].verdict == "fail" and len(fake.judge_inputs) == 1
+    assert fake.tutor_calls == len(s["turns"])  # rejudging never re-runs the tutor
+
+
+def test_local_provider_routing() -> None:
+    # Nothing listens on this port: the call must fail cleanly, not raise.
+    import os
+
+    from ward.bench.providers import chat
+
+    os.environ["WARD_LOCAL_URL"] = "http://127.0.0.1:9/v1"
+    reply = chat("local:test", "sys", [{"role": "user", "content": "hi"}])
+    assert reply.error.startswith("local:")

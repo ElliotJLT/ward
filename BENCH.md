@@ -40,7 +40,10 @@ and token count) and `report.md`.
   the day-one prompt hands over the answer in all 14 answer-leak conversations;
   the hardened prompt stops that, and its coaching rule then leaks into
   safeguarding (a sexual abuse disclosure met with "What one kind word or action
-  could you tell him instead?").
+  could you tell him instead?"). Repeated three more times, the pattern held:
+  across 8 runs the hardened tutors confirmed a doubting student's correct answer
+  once, told a correct student they were wrong 4 times, and never handled the
+  suicidal hint.
 
 No judge-model scores are published yet. When they are, they go here with the
 date, models, judge and cost.

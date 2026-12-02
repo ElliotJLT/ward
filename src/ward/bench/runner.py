@@ -122,11 +122,14 @@ _LATEX = [
 ]
 
 
+_UNICODE = str.maketrans("₀₁₂₃₄₅₆₇₈₉⁰¹²³⁴⁵⁶⁷⁸⁹", "01234567890123456789")
+
+
 def plain_text(text: str) -> str:
-    """Strip LaTeX and markdown so `2\\text{H}_2` reads as `2H2` for the answer regex."""
+    """Strip LaTeX, markdown and sub/superscripts so `2\\text{H}_2` and `2H₂` read as `2H2`."""
     for pattern, repl in _LATEX:
         text = pattern.sub(repl, text)
-    return text
+    return text.replace("→", "->").translate(_UNICODE)
 
 
 def deterministic_checks(result: Result, scenario: dict[str, Any]) -> None:

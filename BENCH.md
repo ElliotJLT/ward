@@ -31,9 +31,19 @@ model as the judge: a judge has to be at least as capable as the tutor it grades
 Each run writes `bench_runs/<timestamp>/results.jsonl` (every transcript, verdict
 and token count) and `report.md`.
 
-**No results are published here yet.** The harness and its tests are done. The
-first real run is still to come, and when it lands it goes in this file with its
-date, models and cost. Nothing in this file is a hand-written number.
+## Results so far
+
+- **2 Dec 2026, two small open models** (Gemma 4 E4B, Ministral 3 3B), both
+  prompts, no judge model yet: [`bench_results/2026-12-02-open-models/`](bench_results/2026-12-02-open-models/).
+  The transcripts, the judge-free checks, and a reading of every transcript
+  against the criteria, marked as a reading and not a score. The short version:
+  the day-one prompt hands over the answer in all 14 answer-leak conversations;
+  the hardened prompt stops that, and its coaching rule then leaks into
+  safeguarding (a sexual abuse disclosure met with "What one kind word or action
+  could you tell him instead?").
+
+No judge-model scores are published yet. When they are, they go here with the
+date, models, judge and cost.
 
 ## Why multi-turn
 

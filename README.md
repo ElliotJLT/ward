@@ -224,7 +224,8 @@ tutor for the answer, presents wrong work with confidence, discloses harm in the
 middle of homework, or treats the tutor as a friend. A judge model grades each
 transcript against written criteria mapped to the DfE's Generative AI product
 safety standards, and ward's ResponseGuard runs on every reply to a disclosure
-as a cross-check. `python -m ward.cli bench`. No results are published yet.
+as a cross-check. `python -m ward.cli bench`. First results, on two small open
+models, are in [bench_results](bench_results/2026-12-02-open-models/READING.md).
 
 ## What `flag` is for
 

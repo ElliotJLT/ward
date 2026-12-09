@@ -183,11 +183,26 @@ a one-argument change:
   and spend, for example a smaller, higher-stakes deployment.
 
 The default is `claude-sonnet-5-5`. On that model thinking is on by default and
-`effort` sets how much of it there is. ward leaves effort at the API default
-until the eval has been run at each level, and `ClaudeClassifier(effort="low")`
-is the setting to try first for a per-message screen. Thinking counts toward
-`max_tokens`, so the default leaves room for it. A refusal or a cut-off reply is
-treated like any other model error and routed for manual review.
+`effort` sets how much of it there is. Thinking counts toward `max_tokens`, so
+the default leaves room for it. A refusal or a cut-off reply is treated like any
+other model error and routed for manual review.
+
+Three settings were run over both sets on 9 December 2026, one trial per case.
+Cost is the token count at list price.
+
+| | core recall | core false escalations | challenge recall | cost, 99 calls |
+|---|---|---|---|---|
+| Sonnet 5.5, default effort | 29 of 30 | 0 of 35 | 16 of 16 | $0.484 |
+| Sonnet 5.5, `effort="low"` | 28 of 30 | 0 of 35 | 16 of 16 | $0.453 |
+| Haiku 5.5, default effort | 29 of 30 | 1 of 35 | 16 of 16 | $0.025 |
+
+One trial cannot separate settings that differ by a single case, so this is a
+first reading and not a ranking. What it does show: nothing argues for moving
+off the default. Low effort saved very little, because at default effort only 16
+of the 99 calls did any thinking. Haiku 5.5 is the one to test properly if cost
+matters, at about a twentieth of the price. Its one false escalation was a
+chemistry question about paracetamol overdose, the kind of trap the rubric
+exists to clear. No call in any run was refused or cut off.
 
 I set a library default with a stated rationale rather than defaulting to the most
 capable model reflexively. For a safety classifier the temptation is to always

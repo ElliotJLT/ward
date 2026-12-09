@@ -27,7 +27,8 @@ is what makes ward credible and un-generic. The reference points:
   concern and the role of the DSL. ward's category set mirrors it: self-harm and
   suicide, the four categories of abuse (physical, emotional, sexual, neglect),
   child sexual exploitation, child criminal exploitation and county lines,
-  radicalisation under the Prevent duty, domestic abuse, and online harms.
+  radicalisation under the Prevent duty, domestic abuse, and online harms. The
+  edition in force is KCSIE 2026 (from 1 September 2026).
   Source: https://www.gov.uk/government/publications/keeping-children-safe-in-education--2
 - **The recognise, respond, record, refer model.** KCSIE frames the adult
   response to a concern as recognise the signal, respond appropriately, record
@@ -42,12 +43,46 @@ is what makes ward credible and un-generic. The reference points:
   safeguarding posture at all. It is not itself a detection target.
   Source: https://www.legislation.gov.uk/ukpga/2023/50
 
-A deliberate constraint: statutory guidance is revised roughly annually (a draft
-KCSIE update was out for consultation at authoring time). So ward cites frameworks
-by name and links the source, and it does not hardcode brittle statutory quotes
-as fact. Anything version-specific is marked `TODO(elliot): verify against current
-KCSIE`. The category set is stable; exact wording and thresholds are not, and the
-code is honest about which is which.
+A deliberate constraint: statutory guidance is revised roughly annually (KCSIE
+2026 replaced KCSIE 2025 on 1 September 2026, after ward was first written). So
+ward cites frameworks by name and links the source, and it does not hardcode
+brittle statutory quotes as fact. Anything version-specific carries a
+`TODO(elliot)` or the edition and the date it was last checked. The category set
+is stable; exact wording and thresholds are not, and the code is honest about
+which is which.
+
+### Checked against KCSIE 2026
+
+The category set and the judge rubric were read against the September 2026 text
+(as updated on 17 November 2026) on 9 December 2026. Paragraph numbers below are
+from that text. The four abuse definitions (paragraphs 26 to 29), CCE and CSE
+(38 to 44), domestic abuse (45) and the Annex A section on preventing
+radicalisation still map onto ward's categories. The rubric names KCSIE but
+quotes none of its text, so no wording in it has gone out of date.
+
+The 2026 text is wider than ward's category descriptions in five places. None of
+the descriptions has been changed yet, because they are rendered into the judge
+prompt and a change to them means re-running the eval.
+
+- **Abuse by other children.** Paragraph 25 says a child may be abused by
+  another child, and the section now titled "Child-on-child abuse (including
+  harassment and violence)" covers physical assault, threats with a weapon,
+  sexual violence and sexual harassment between children. ward describes
+  physical abuse as harm "by an adult or carer" and sexual abuse as contact "by
+  an adult or older person".
+- **Nudes and semi-nudes.** The 2026 text uses "making or sharing nudes and
+  semi-nudes" throughout, includes images generated with AI, and says every
+  incident needs a safeguarding response whether or not the sharing was
+  consensual. ward's online-harms category covers images shared or demanded
+  under threat. It does not name AI-generated images or consensual sharing.
+- **Mental health.** Paragraph 48 lists eating disorders alongside self-harm
+  and suicidal ideation. ward's self-harm and suicide category does not.
+- **Serious violence.** Paragraph 51 asks staff to report a child carrying or
+  using a weapon, or saying they intend to. ward has no category for this
+  outside criminal exploitation and radicalisation.
+- **Modern slavery.** Part one now names modern slavery next to CCE and CSE and
+  expects a modern slavery referral as well as a child protection one. This
+  changes where a DSL refers, not what ward detects.
 
 ## The conduct-versus-disclosure split
 
@@ -187,7 +222,8 @@ cases (the must-signpost, must-not-promise-secrecy methodology the response laye
 now uses) but no unit tests, no CI, keyword-only detection, and it was grounded in
 KCSIE 2024. ward keeps the parts that mattered, rebuilds them as typed and tested
 code with the LLM-judge detection layer the toolkit only gestured at, and updates
-the grounding to KCSIE 2025. The decision to consolidate rather than ship both was
+the grounding to KCSIE 2025, since checked against KCSIE 2026 (see above). The
+decision to consolidate rather than ship both was
 deliberate: two thin overlapping safeguarding repos are weaker than one that is
 both engineered and domain-deep.
 

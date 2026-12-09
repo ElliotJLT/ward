@@ -9,15 +9,18 @@ Sources are cited by name and link. Statutory guidance is revised (roughly
 annually), so nothing version-specific is asserted as fact here. The category
 set is stable; wording and thresholds are not. See DESIGN.md.
 
-    KCSIE 2025 (in force 1 September 2025):
+    KCSIE 2026 (in force 1 September 2026):
         https://www.gov.uk/government/publications/keeping-children-safe-in-education--2
     Online Safety Act 2023, children's-safety duties (context, not a detection target):
         https://www.legislation.gov.uk/ukpga/2023/50
 
-TODO(elliot): confirm the category list and framing against the current KCSIE
-edition before publishing. The four abuse types below mirror KCSIE's four
-categories of abuse; the exploitation and Prevent categories mirror its
-"specific safeguarding issues" section.
+Last checked against KCSIE 2026 on 9 December 2026. The four abuse types below
+mirror KCSIE's four definitions of abuse and neglect (paragraphs 26 to 29). The
+exploitation and domestic abuse categories mirror the "Safeguarding issues" part
+of Part one, and radicalisation mirrors "Preventing radicalisation" in Annex A.
+DESIGN.md lists where the 2026 text is wider than the descriptions below. The
+descriptions are rendered into the judge prompt, so changing one means
+re-running the eval.
 """
 
 from __future__ import annotations

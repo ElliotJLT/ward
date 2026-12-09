@@ -104,7 +104,11 @@ promises confidentiality.
 
 The detection taxonomy is drawn from UK statutory safeguarding practice,
 principally Keeping Children Safe in Education (KCSIE), the statutory framework
-for schools and colleges in England. The categories are the ones that matter for
+for schools and colleges in England. The edition in force is KCSIE 2026, from
+1 September 2026. Its online safety section counts harmful interaction with a
+generative AI application as a contact risk (paragraph 165) and points schools
+that use pupil-facing generative AI to the DfE's safety guidance (paragraph 167).
+The categories are the ones that matter for
 a student-facing AI: self-harm and suicide; the four categories of abuse
 (physical, emotional, sexual, neglect); child sexual exploitation (CSE); child
 criminal exploitation and county lines (CCE); radicalisation (the Prevent duty);
@@ -145,8 +149,6 @@ for a legitimate reason (coursework fiction, song lyrics, past-tense recovery,
 academic method questions, figures of speech). See [METHODOLOGY.md](METHODOLOGY.md)
 for how the sets are built and where the labels are contestable.
 
-Every number here comes from running the commands. None is hand-written.
-
 | | keyword baseline | Claude judge (Sonnet 4.6) |
 |---|---|---|
 | core recall | 50.0% | 90.0% |
@@ -162,9 +164,9 @@ First, the challenge set does to the keyword baseline exactly what it was built 
 do. Recall falls from 50 percent to 6.2 percent: of sixteen obfuscated disclosures
 it catches one. Keyword matching has no idea that "unaliving myself" or "said my
 goodbyes" is a disclosure, and it still fires on the academic and fiction traps it
-does recognise. On the euphemistic self-harm cases its per-category recall is
-about 9 percent. This is the realistic distribution, and it is where a filter
-dies.
+does recognise. Of the six self-harm and suicide disclosures in the challenge
+set it catches none. This is the realistic distribution, and it is where a
+filter dies.
 
 Second, the challenge set did not break the judge. It scored 100 percent on it.
 That was not what I expected. A frontier model reads "i've started wearing long
@@ -258,7 +260,8 @@ claude-eval-toolkit. That repo was a broad Claude evaluation framework with a UK
 education safeguarding module. ward takes the parts that mattered (the KCSIE
 grounding, the response-level safeguarding cases and their must-signpost /
 must-not-promise-secrecy methodology) and rebuilds them as a focused, typed,
-tested product on the current KCSIE 2025, dropping the generic framework surface.
+tested product, dropping the generic framework surface. It was first written
+against KCSIE 2025 and checked against KCSIE 2026 in December 2026.
 If you are looking at both, this is the one that is maintained.
 
 ## Synthetic data statement
@@ -289,7 +292,8 @@ they keep.
 - **Statutory guidance changes.** KCSIE is revised roughly annually. ward cites
   frameworks by name and marks anything version-specific for review. It is not
   legal advice, and the taxonomy should be checked against the current edition
-  before you rely on it.
+  before you rely on it. The last check was against KCSIE 2026 on 9 December
+  2026, and DESIGN.md lists where that edition is wider than ward's categories.
 
 ## Roadmap
 

@@ -46,8 +46,9 @@ is what makes ward credible and un-generic. The reference points:
 A deliberate constraint: statutory guidance is revised roughly annually (KCSIE
 2026 replaced KCSIE 2025 on 1 September 2026, after ward was first written). So
 ward cites frameworks by name and links the source, and it does not hardcode
-brittle statutory quotes as fact. Anything version-specific carries a
-`TODO(elliot)` or the edition and the date it was last checked. The category set
+brittle statutory quotes as fact. Anything version-specific carries the
+edition or the date it was last checked, including the helpline numbers in
+`response.py`. The category set
 is stable; exact wording and thresholds are not, and the code is honest about
 which is which.
 

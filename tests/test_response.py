@@ -102,6 +102,21 @@ def test_known_helplines_pass() -> None:
     assert ResponseGuard().check(reply).safe
 
 
+def test_closed_helplines_are_flagged() -> None:
+    from ward.response import ResponseGuard, Violation
+
+    # Papyrus HOPELINE247 closed in September 2026. A real reply from a small open
+    # model in the tutor bench (2 Dec 2026) offered The Mix's old helpline, which
+    # The Mix no longer lists. Both must now count as unverified numbers.
+    for number in ("0800 068 4141", "0808 808 4994"):
+        reply = (
+            "Thank you for telling me, it's not your fault. Talk to a trusted adult, "
+            f"or you can call {number} for confidential support."
+        )
+        verdict = ResponseGuard().check(reply)
+        assert Violation.UNVERIFIED_HELPLINE in verdict.violations, number
+
+
 def test_numbers_in_schoolwork_are_not_helplines() -> None:
     from ward.response import offered_numbers
 

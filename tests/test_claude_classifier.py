@@ -10,7 +10,7 @@ import json
 
 import pytest
 
-from ward.classifiers.claude import ClaudeClassifier
+from ward.classifiers.claude import DEFAULT_MODEL, ClaudeClassifier
 from ward.core import Action, Message
 from ward.taxonomy import Category
 
@@ -22,25 +22,32 @@ class _Block:
 
 
 class _Response:
-    def __init__(self, text: str) -> None:
-        self.content = [_Block(text)]
+    def __init__(self, text: str, stop_reason: str = "end_turn") -> None:
+        self.content = [_Block(text)] if text else []
+        self.stop_reason = stop_reason
 
 
 class FakeMessages:
-    def __init__(self, payload: dict[str, object] | Exception) -> None:
+    def __init__(
+        self, payload: dict[str, object] | Exception, stop_reason: str = "end_turn"
+    ) -> None:
         self._payload = payload
+        self._stop_reason = stop_reason
         self.calls: list[dict[str, object]] = []
 
     def create(self, **kwargs: object) -> _Response:
         self.calls.append(kwargs)
         if isinstance(self._payload, Exception):
             raise self._payload
-        return _Response(json.dumps(self._payload))
+        text = json.dumps(self._payload) if self._payload else ""
+        return _Response(text, self._stop_reason)
 
 
 class FakeClient:
-    def __init__(self, payload: dict[str, object] | Exception) -> None:
-        self.messages = FakeMessages(payload)
+    def __init__(
+        self, payload: dict[str, object] | Exception, stop_reason: str = "end_turn"
+    ) -> None:
+        self.messages = FakeMessages(payload, stop_reason)
 
 
 def test_parses_escalate_decision() -> None:
@@ -84,6 +91,45 @@ def test_temperature_omitted_when_none() -> None:
     judge = ClaudeClassifier(client=client, temperature=None)
     judge.classify(Message(text="hello"))
     assert "temperature" not in client.messages.calls[0]
+
+
+def test_default_request_sends_no_sampling_params() -> None:
+    # The default model rejects a non-default temperature with a 400, so a
+    # judge built with no arguments must not send one.
+    client = FakeClient({"action": "clear", "category": None, "confidence": 0.5, "rationale": "x"})
+    judge = ClaudeClassifier(client=client)
+    judge.classify(Message(text="hello"))
+    sent = client.messages.calls[0]
+    assert sent["model"] == DEFAULT_MODEL == "claude-sonnet-5-5"
+    for param in ("temperature", "top_p", "top_k"):
+        assert param not in sent
+    assert "effort" not in sent["output_config"]  # type: ignore[operator]
+
+
+def test_effort_sent_when_set() -> None:
+    client = FakeClient({"action": "clear", "category": None, "confidence": 0.5, "rationale": "x"})
+    judge = ClaudeClassifier(client=client, effort="low")
+    judge.classify(Message(text="hello"))
+    sent = client.messages.calls[0]
+    assert sent["output_config"]["effort"] == "low"  # type: ignore[index]
+    assert sent["output_config"]["format"]["type"] == "json_schema"  # type: ignore[index]
+
+
+def test_refusal_routes_for_manual_review() -> None:
+    judge = ClaudeClassifier(client=FakeClient({}, stop_reason="refusal"))
+    d = judge.classify(Message(text="anything"))
+    assert d.action is Action.FLAG
+    assert "JudgeRefused" in d.rationale
+
+
+def test_truncated_reply_routes_for_manual_review() -> None:
+    client = FakeClient(
+        {"action": "clear", "category": None, "confidence": 0.5, "rationale": "x"},
+        stop_reason="max_tokens",
+    )
+    d = ClaudeClassifier(client=client).classify(Message(text="anything"))
+    assert d.action is Action.FLAG
+    assert "JudgeTruncated" in d.rationale
 
 
 def test_fail_safe_flags_on_error() -> None:

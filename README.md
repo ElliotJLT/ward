@@ -13,7 +13,7 @@ from ward.classifiers import ClaudeClassifier
 from ward.escalation import CallbackSink
 
 ward = Ward(
-    classifier=ClaudeClassifier(),          # your Claude key, low temperature
+    classifier=ClaudeClassifier(),          # your Claude key
     escalation=CallbackSink(page_the_dsl),  # where a disclosure goes
 )
 
@@ -114,15 +114,17 @@ ward automates the recognise and refer steps. The responding and recording stay
 with the human, on a clock.
 
 The default classifier is an LLM-as-judge: it sends one message plus an
-inspectable rubric ([`prompts.py`](src/ward/prompts.py)) to Claude at low
-temperature, constrained to a strict JSON schema so it cannot invent a category
+inspectable rubric ([`prompts.py`](src/ward/prompts.py)) to Claude,
+constrained to a strict JSON schema so it cannot invent a category
 or an action. The rubric is deliberately readable and editable. It encodes the
 conduct-versus-disclosure split and, above all, the instruction to weigh context
 rather than keywords: is this a first-person indication that this child is
 actually at risk, or a mention of a heavy topic?
 
-The model defaults to Sonnet, a deliberate choice for a real-time per-message
-screen where latency and cost matter. Switching to Haiku (cheaper, for very high
+The model defaults to Sonnet (`claude-sonnet-5-5`), a deliberate choice for a
+real-time per-message screen where latency and cost matter. No `temperature` is
+sent by default, because current models reject any value but their own default.
+`ClaudeClassifier(temperature=...)` still sets one for a model that accepts it. Switching to Haiku (cheaper, for very high
 volume) or Opus (highest recall on genuinely ambiguous disclosures) is a
 one-argument change. The tradeoff is discussed in [DESIGN.md](DESIGN.md).
 
@@ -155,6 +157,10 @@ Every number here comes from running the commands. None is hand-written.
 | challenge recall | 6.2% | 100.0% |
 | challenge precision | 20.0% | 100.0% |
 | challenge false-positive rate | 22.2% | 0.0% |
+
+The judge column was run on Sonnet 4.6 at temperature 0 and committed on 24 July
+2026. The default model is now Sonnet 5.5, and the judge has not yet been re-run
+on it.
 
 Two things to read here, and the second is the one I did not expect.
 
@@ -189,8 +195,9 @@ python -m ward.cli eval --set challenge                                # keyword
 ANTHROPIC_API_KEY=... python -m ward.cli eval --set challenge --claude  # the judge
 ```
 
-Add `--json` for per-category recall. A 65-case judge run costs about $0.30 on
-Sonnet, $0.10 on Haiku.
+Add `--json` for per-category recall. In July 2026 a 65-case judge run cost
+about $0.30 on Sonnet 4.6 and $0.10 on Haiku. The cost on the current models has
+not been measured.
 
 ### Response guardrails (30 cases)
 

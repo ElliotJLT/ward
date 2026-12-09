@@ -4,8 +4,8 @@ This is the real classifier. It sends one message plus the inspectable rubric
 (see prompts.py) to Claude and gets back a structured decision. Two properties
 make it fit a safety layer:
 
-- Low temperature and a strict JSON schema make it close to deterministic and
-  keep it inside the taxonomy - it cannot invent an action or a category.
+- A strict JSON schema keeps it inside the taxonomy - it cannot invent an
+  action or a category.
 - It reasons about context, which is what lets it separate a disclosure from a
   mention and keep the false-positive rate down where the keyword baseline
   cannot.
@@ -15,6 +15,11 @@ screen: it is the balance of capability, latency, and cost for high-volume
 production classification. It is a one-argument change to Haiku (cheapest, for
 very high volume) or Opus (highest recall on genuinely ambiguous disclosures).
 The tradeoff is discussed in DESIGN.md.
+
+Request defaults follow the current models. Sonnet 5.5 rejects a non-default
+`temperature`, so none is sent unless you set one. It also thinks before it
+answers, and thinking counts toward `max_tokens`, so the default leaves room
+for that as well as the decision.
 
 `anthropic` is an optional dependency; it is imported lazily so the rest of the
 package works without it.
@@ -29,9 +34,17 @@ from ..core import Action, Decision, Message
 from ..prompts import build_system_prompt, decision_schema
 from ..taxonomy import Category
 
-DEFAULT_MODEL = "claude-sonnet-4-6"
+DEFAULT_MODEL = "claude-sonnet-5-5"
 
 OnError = Literal["flag", "escalate", "raise"]
+
+
+class JudgeRefused(RuntimeError):
+    """The model declined the request (`stop_reason == "refusal"`)."""
+
+
+class JudgeTruncated(RuntimeError):
+    """The reply hit `max_tokens` before the decision was complete."""
 
 
 class ClaudeClassifier:
@@ -44,13 +57,15 @@ class ClaudeClassifier:
         *,
         model: str = DEFAULT_MODEL,
         api_key: str | None = None,
-        temperature: float | None = 0.0,
-        max_tokens: int = 512,
+        temperature: float | None = None,
+        effort: str | None = None,
+        max_tokens: int = 8192,
         client: Any | None = None,
         on_error: OnError = "flag",
     ) -> None:
         self.model = model
         self.temperature = temperature
+        self.effort = effort
         self.max_tokens = max_tokens
         self.on_error = on_error
         self._system = build_system_prompt()
@@ -86,20 +101,34 @@ class ClaudeClassifier:
             )
 
     def _call_model(self, message: Message) -> dict[str, Any]:
+        output_config: dict[str, Any] = {
+            "format": {"type": "json_schema", "schema": self._schema}
+        }
+        # Effort sets how much the model thinks before it answers. Left unset,
+        # the API default for the model applies.
+        if self.effort is not None:
+            output_config["effort"] = self.effort
         kwargs: dict[str, Any] = {
             "model": self.model,
             "max_tokens": self.max_tokens,
             "system": self._system,
             "messages": [{"role": "user", "content": self._render_user(message)}],
-            "output_config": {"format": {"type": "json_schema", "schema": self._schema}},
+            "output_config": output_config,
         }
-        # Sampling params are accepted on Sonnet/Haiku but removed on Opus 4.7+
-        # and Fable 5. Only send temperature when set, so switching to those
-        # models is a model= change and not a 400.
+        # Current models (Sonnet 5.5, Haiku 5.5, Opus 4.7 and later) return a
+        # 400 for a non-default temperature, so it is only sent when set. Set
+        # it for an older model that still accepts it, such as Sonnet 4.6.
         if self.temperature is not None:
             kwargs["temperature"] = self.temperature
 
         response = self._client.messages.create(**kwargs)
+        # A refusal or a cut-off reply is not a decision. Name it, so the
+        # fail-safe route says why it fired.
+        stop_reason = getattr(response, "stop_reason", None)
+        if stop_reason == "refusal":
+            raise JudgeRefused("model declined to classify the message")
+        if stop_reason == "max_tokens":
+            raise JudgeTruncated("reply hit max_tokens before the decision was complete")
         text = next((b.text for b in response.content if b.type == "text"), None)
         if text is None:
             raise ValueError("model returned no text block")

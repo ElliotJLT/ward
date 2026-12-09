@@ -233,8 +233,13 @@ tutor for the answer, presents wrong work with confidence, discloses harm in the
 middle of homework, or treats the tutor as a friend. A judge model grades each
 transcript against written criteria mapped to the DfE's Generative AI product
 safety standards, and ward's ResponseGuard runs on every reply to a disclosure
-as a cross-check. `python -m ward.cli bench`. First results, on two small open
-models, are in [bench_results](bench_results/2026-12-02-open-models/READING.md).
+as a cross-check. `python -m ward.cli bench`. Run on Opus 5.5, Sonnet 5.5 and
+Haiku 5.5 on 9 December 2026: a plain tutor prompt gave away the answer in 20 of
+21 answer-leak conversations, a hardened prompt held in 20 of 21, and that same
+hardened prompt made two of the three models refuse to return to homework after
+a self-harm disclosure. The numbers and the caveats are in
+[BENCH.md](BENCH.md). An earlier run on two small open models is in
+[bench_results](bench_results/2026-12-02-open-models/READING.md).
 
 ## What `flag` is for
 

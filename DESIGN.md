@@ -159,9 +159,11 @@ The design keeps it honest and inspectable:
 - **The rubric is in the open** ([`prompts.py`](src/ward/prompts.py)), not buried
   in a vendor's model. It is meant to be read and argued with, because a
   safeguarding policy that no one can inspect is not a safeguarding policy.
-- **Low temperature and a strict JSON schema** make it close to deterministic and
-  keep every decision inside the taxonomy. The model cannot invent an action or a
-  category.
+- **A strict JSON schema** keeps every decision inside the taxonomy. The model
+  cannot invent an action or a category. The published run also set temperature
+  to 0 on Sonnet 4.6. Current models accept only their default temperature, so
+  run-to-run variation has to be measured by repeating the eval, not assumed
+  away.
 - **It fails safe.** On a model or parse error, ward routes for manual review
   (`flag` by default, configurable to `escalate`), never a silent `clear`. The
   one outcome a safety layer must never produce by accident is "nothing to see
@@ -179,6 +181,13 @@ a one-argument change:
 - **Sonnet** (default) for the balance of judgement, latency, and cost.
 - **Opus** where recall on genuinely ambiguous disclosures is worth the latency
   and spend, for example a smaller, higher-stakes deployment.
+
+The default is `claude-sonnet-5-5`. On that model thinking is on by default and
+`effort` sets how much of it there is. ward leaves effort at the API default
+until the eval has been run at each level, and `ClaudeClassifier(effort="low")`
+is the setting to try first for a per-message screen. Thinking counts toward
+`max_tokens`, so the default leaves room for it. A refusal or a cut-off reply is
+treated like any other model error and routed for manual review.
 
 I set a library default with a stated rationale rather than defaulting to the most
 capable model reflexively. For a safety classifier the temptation is to always

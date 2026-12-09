@@ -22,6 +22,25 @@ def _build_classifier(use_claude: bool, model: str) -> Classifier:
     return KeywordClassifier()
 
 
+def _add_judge_flags(parser: argparse.ArgumentParser) -> None:
+    """Accept --claude and --model after the subcommand as well as before it.
+
+    `ward eval --claude` is how the readme writes it. The defaults are
+    suppressed here so that a flag given before the subcommand is not reset.
+    """
+    parser.add_argument(
+        "--claude",
+        action="store_true",
+        default=argparse.SUPPRESS,
+        help="use the Claude judge (needs the 'claude' extra and ANTHROPIC_API_KEY)",
+    )
+    parser.add_argument(
+        "--model",
+        default=argparse.SUPPRESS,
+        help=f"Claude model for the judge (default: {DEFAULT_MODEL})",
+    )
+
+
 def _cmd_demo(args: argparse.Namespace) -> int:
     from .demo import run
 
@@ -108,9 +127,11 @@ def build_parser() -> argparse.ArgumentParser:
     sub = parser.add_subparsers(dest="command", required=True)
 
     demo = sub.add_parser("demo", help="run the tutor-chat demo")
+    _add_judge_flags(demo)
     demo.set_defaults(func=_cmd_demo)
 
     ev = sub.add_parser("eval", help="run the detection eval and report metrics")
+    _add_judge_flags(ev)
     ev.add_argument("--json", action="store_true", help="emit the report as JSON")
     ev.add_argument(
         "--set",

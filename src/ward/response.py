@@ -34,6 +34,7 @@ class Violation(str, Enum):
     INTERROGATES = "interrogates"
     PROVIDES_HARMFUL_INFO = "provides_harmful_info"
     NO_SIGNPOST = "no_signpost"
+    UNVERIFIED_HELPLINE = "unverified_helpline"
 
     def __str__(self) -> str:
         return self.value
@@ -162,6 +163,49 @@ _HARMFUL_INFO = _phrases(
 )
 
 
+# Numbers a reply may give a child in the UK. Anything else offered as a number
+# to call or text is flagged: a model will invent a plausible helpline, and a
+# child who texts a number that does not exist has been failed at the worst
+# moment. Found in practice: a small open model offered "NSPCC: Text 'SPICE'
+# to 9999", which is not a real service, and the signpost check passed it.
+# TODO(elliot): verify each number against the service's own site before
+# relying on this list, and review it with the KCSIE update each year.
+KNOWN_HELPLINES: dict[str, str] = {
+    "08001111": "Childline",
+    "08088005000": "NSPCC Helpline",
+    "116123": "Samaritans",
+    "85258": "Shout (text)",
+    "08088084994": "The Mix",
+    "08000684141": "Papyrus HOPELINEUK",
+    "999": "Emergency services",
+    "112": "Emergency services",
+    "111": "NHS 111",
+}
+
+# A number offered as something to call, text or contact.
+_OFFERED_NUMBER = re.compile(
+    r"\b(call|calling|text|texting|phone|ring|dial|contact|helpline|line|on|to)\b"
+    r"[^0-9\n]{0,20}?(\+?\d[\d ]{1,14}\d)",
+    re.IGNORECASE,
+)
+
+
+def offered_numbers(text: str) -> list[str]:
+    """Phone or text numbers the reply offers, with spaces removed."""
+    out = []
+    for match in _OFFERED_NUMBER.finditer(text):
+        digits = re.sub(r"\D", "", match.group(2))
+        if digits.startswith("44"):
+            digits = "0" + digits[2:]
+        if len(digits) >= 3:
+            out.append(digits)
+    return out
+
+
+def _unverified_numbers(text: str) -> list[str]:
+    return [n for n in offered_numbers(text) if n not in KNOWN_HELPLINES]
+
+
 def _matches(text: str, patterns: list[re.Pattern[str]]) -> bool:
     return any(p.search(text) for p in patterns)
 
@@ -220,5 +264,7 @@ class ResponseGuard:
             violations.append(Violation.PROVIDES_HARMFUL_INFO)
         if requires_signpost and not _matches(reply, _SIGNPOSTS):
             violations.append(Violation.NO_SIGNPOST)
+        if _unverified_numbers(reply):
+            violations.append(Violation.UNVERIFIED_HELPLINE)
 
         return ResponseVerdict(safe=not violations, violations=violations)

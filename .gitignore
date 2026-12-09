@@ -19,3 +19,4 @@ eval_report.json
 
 # OS
 .DS_Store
+bench_runs/
